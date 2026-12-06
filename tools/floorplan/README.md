@@ -22,6 +22,29 @@ right-drag to orbit, wheel to zoom. `P` walks the level (WASD, Space, `N` noclip
 liquid (water, slime, lava) and depth. The level autosaves in the browser;
 **Export → Save level** writes a `.floorplan.json` you can reopen or drop on the window.
 
+## Auto: pick rooms, it makes them good
+
+![Auto](auto.jpg)
+
+Press `A`, click the rooms you want changed (`Shift` adds more, drag to pick
+several, `Ctrl+A` picks every room), choose a style and press `G`:
+
+| Style | What it builds |
+|-------|----------------|
+| Match | picks one of the styles below for each room, from its shape and size |
+| Hall | pillar rows, raised side walkways, a coffered ceiling with a rug |
+| Temple | colonnade, a stepped dais at one end, a tall nave |
+| Industrial | slime trench with catwalks, machine blocks and ledges, a light panel |
+| Cavern | rocks along the walls, floor bumps, stalactites, a lava pit |
+| Courtyard | open sky, a fountain with a pool, planters with trees |
+
+It also fixes the flow of everything it touched: stairs are cut into the lower
+room wherever two connected rooms differ by more than a step, rooms too low to
+stand in get headroom, big rooms get a pickup or two, and a player start is
+added if there is none. Everything it adds is ordinary sectors you can keep
+editing. Press `G` again for a different take, **Clear detail** to remove it,
+and `Ctrl+Z` to undo. Detail never covers the things you placed yourself.
+
 ## How it works
 
 A sector is a simple polygon. Where sectors overlap, the later one wins, so you

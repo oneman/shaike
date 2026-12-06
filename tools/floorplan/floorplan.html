@@ -76,6 +76,21 @@ canvas{position:fixed;top:0;height:100%;display:block}
 .th:hover{background:rgba(255,255,255,.09)}
 .th i{width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c);display:block}
 .th.on{box-shadow:inset 0 0 0 1.5px var(--c);background:rgba(255,255,255,.08)}
+#autop{position:fixed;bottom:58px;transform:translateX(-50%);display:none;padding:8px;z-index:4;width:min(760px,calc(var(--split) - 32px))}
+#autop.show{display:block;animation:pop .14s ease-out}
+#autop .st{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.sty{appearance:none;border:0;background:rgba(255,255,255,.04);color:var(--text);font:inherit;cursor:pointer;border-radius:10px;padding:8px 9px;text-align:left;transition:background .15s}
+.sty:hover{background:rgba(255,255,255,.09)}
+.sty b{display:block;font-size:12px;margin-bottom:2px}
+.sty i{display:block;font-style:normal;font-size:10px;color:var(--dim);line-height:1.25}
+.sty.on{box-shadow:inset 0 0 0 1.5px #ff7ad9;background:rgba(255,122,217,.1)}
+.sty.on b{color:#ff9be3}
+#autop .go2{display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 2px}
+#autop .go2 span{flex:1;color:var(--dim);font-size:12px}
+#autop .go2 span b{color:var(--text)}
+#autop .chip.play{background:linear-gradient(135deg,#ff7ad9,#ffd36b);box-shadow:0 0 22px rgba(255,122,217,.35)}
+#autop .chip.play kbd{font:700 10px ui-monospace,Menlo,monospace;background:rgba(0,0,0,.18);border-radius:4px;padding:1px 4px;margin-left:4px}
+#autop .chip:disabled{opacity:.4;cursor:default}
 #hint{position:fixed;bottom:14px;transform:translateX(-50%);padding:9px 16px;color:var(--dim);white-space:nowrap;font-size:12px;z-index:4;max-width:calc(var(--split) - 24px);overflow:hidden;text-overflow:ellipsis}
 #hint b{color:var(--text);font-weight:600}
 #hint kbd,#vlabel kbd{font:600 10px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.09);border-radius:4px;padding:2px 5px;color:var(--text)}
@@ -131,6 +146,7 @@ canvas{position:fixed;top:0;height:100%;display:block}
   <button class="tb" data-tool="draw" style="--c:var(--cyan)"><kbd>D</kbd><span>DRAW</span></button>
   <button class="tb" data-tool="select" style="--c:var(--violet)"><kbd>V</kbd><span>EDIT</span></button>
   <button class="tb" data-tool="thing" style="--c:var(--green)"><kbd>T</kbd><span>THING</span></button>
+  <button class="tb" data-tool="auto" style="--c:#ff7ad9"><kbd>A</kbd><span>AUTO</span></button>
 </div>
 
 <div id="right" class="glass">
@@ -154,6 +170,7 @@ canvas{position:fixed;top:0;height:100%;display:block}
 
 <div id="insp" class="glass"></div>
 <div id="things" class="glass"></div>
+<div id="autop" class="glass"></div>
 <div id="hint" class="glass"></div>
 <div id="vlabel" class="glass"></div>
 <div id="stats" class="glass"></div>
@@ -175,6 +192,7 @@ canvas{position:fixed;top:0;height:100%;display:block}
     <tr><td>Pan · zoom the plan</td><td>right- or middle-drag, or <kbd>Space</kbd>+drag · wheel</td></tr>
     <tr><td>Split a wall · delete</td><td>double-click it · <kbd>Del</kbd></td></tr>
     <tr><td>Stairs · duplicate · front/back</td><td><kbd>S</kbd> (<kbd>Shift</kbd>+<kbd>S</kbd> other way) · <kbd>Ctrl</kbd>+<kbd>D</kbd> · <kbd>Ctrl</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Auto detail</td><td><kbd>A</kbd>, click rooms, pick a style, <kbd>G</kbd> (again for a new take)</td></tr>
     <tr><td>Grid · frame · play</td><td><kbd>[</kbd> <kbd>]</kbd> · <kbd>F</kbd> · <kbd>P</kbd></td></tr>
     <tr><td>Undo · redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td></tr>
   </table>
@@ -536,7 +554,8 @@ function earclip(P) {
   while (pts.length > 3 && guard++ < 20000) {
     const n = pts.length; let cut = -1;
     // drop degenerate (straight or spike) corners first
-    for (let i = 0; i < n; i++) { const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n]; if (Math.abs(crs2(sub2(b, a), sub2(c, b))) < 1e-9 && !same(a, c)) { cut = i; break; } }
+    // (a corner where a bridge attaches appears twice; keep those, removing one changes the shape's topology)
+    for (let i = 0; i < n; i++) { const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n]; if (Math.abs(crs2(sub2(b, a), sub2(c, b))) < 1e-9 && !same(a, c) && pts.filter(q => same(q, b)).length === 1) { cut = i; break; } }
     if (cut >= 0) { pts.splice(cut, 1); continue; }
     for (let i = 0; i < n && cut < 0; i++) {
       const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
@@ -993,6 +1012,7 @@ function planDown(e) {
     if (d.angle) t.angle = 0; if (thingType === 'light') t.light = 300;
     L.things.push(t); sel = {t: 't', id: t.id}; changed(); return;
   }
+  if (tool === 'auto') { st = {mode: 'autodown', start: w, sx: e.offsetX, sy: e.offsetY, add: e.shiftKey || e.ctrlKey || e.metaKey}; return; }
   // edit
   const h = planHit(w);
   if (!h) { sel = null; st = {mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, click: true}; ui(); return; }
@@ -1019,6 +1039,7 @@ function planMove(e) {
   const r = pc.getBoundingClientRect(); mouse = [e.clientX - r.left, e.clientY - r.top]; mouseW = s2w(...mouse);
   if (st.mode === 'pan') { view.x = st.vx - (e.clientX - st.sx) / view.z; view.y = st.vy + (e.clientY - st.sy) / view.z; if (Math.hypot(e.clientX - st.sx, e.clientY - st.sy) > 3) st.click = false; return; }
   if (st.mode === 'drawdown' && Math.hypot(mouse[0] - st.sx, mouse[1] - st.sy) > 6) st.mode = 'rect';
+  if (st.mode === 'autodown' && Math.hypot(mouse[0] - st.sx, mouse[1] - st.sy) > 6) st.mode = 'automarq';
   if (st.mode === 'verts') {
     let d = sub2(mouseW, st.start); d = [snap(d[0]), snap(d[1])];
     if (st.items.length && !st.whole && st.items.length <= 64) { // snap the dragged corner itself onto other corners
@@ -1040,6 +1061,11 @@ function snapPointExcluding(w, items) {
 function planUp(e) {
   if (st.mode === 'pan') { st = {mode: 'idle'}; return; }
   if (st.mode === 'drawdown') { draw = {pts: [st.start]}; st = {mode: 'idle'}; ui(); return; }
+  if (st.mode === 'autodown') { const s = autoPickAt(st.start); if (!st.add && !(s && autoSel.has(s.id) && autoSel.size === 1)) autoSel.clear(); if (s) autoSel.has(s.id) && st.add ? autoSel.delete(s.id) : autoSel.add(s.id); st = {mode: 'idle'}; ui(); return; }
+  if (st.mode === 'automarq') { const a = st.start, b = mouseW, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    if (!st.add) autoSel.clear();
+    for (const s of L.sectors) { if (s.gen || isClosed(s) || Math.abs(polyArea(s.pts)) < 96 * 96) continue; const c = centroid(s.pts); if (c[0] >= x0 && c[0] <= x1 && c[1] >= y0 && c[1] <= y1) autoSel.add(s.id); }
+    st = {mode: 'idle'}; ui(); return; }
   if (st.mode === 'rect') {
     const a = st.start, b = snapPoint(mouseW); st = {mode: 'idle'};
     if (Math.abs(b[0] - a[0]) >= 1 && Math.abs(b[1] - a[1]) >= 1) addSector(rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])));
@@ -1182,6 +1208,189 @@ function clipHalf(P, dir, t, sign) { // keep points with sign*(p·dir - t) >= 0
   }
   return out;
 }
+// ============================================================ Auto: pick rooms, pick a style, it builds the detail and fixes the flow
+const STYLES = {
+  match:      {n: 'Match',      d: 'picks a style per room'},
+  hall:       {n: 'Hall',       d: 'pillar rows, raised walkway, coffered ceiling'},
+  temple:     {n: 'Temple',     d: 'colonnade, stepped dais, tall stone'},
+  industrial: {n: 'Industrial', d: 'slime trench, catwalks, machine blocks'},
+  cavern:     {n: 'Cavern',     d: 'rocks, bumps, stalactites, lava pit'},
+  courtyard:  {n: 'Courtyard',  d: 'open sky, fountain, planters'},
+};
+let autoStyle = 'match', autoSel = new Set();
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function pickStyle(s, rnd) {
+  if (s.sky) return 'courtyard';
+  if (s.liquid === 'lava') return 'cavern';
+  const fr = localFrame(s.pts), L = fr.u1 - fr.u0, Wd = fr.v1 - fr.v0;
+  if (L * Wd < 200 * 200) return rnd() < .5 ? 'industrial' : 'hall';
+  if (L > Wd * 1.6) return 'temple';
+  return (L * Wd >= 384 * 384 ? ['hall', 'industrial', 'cavern', 'courtyard'] : ['hall', 'industrial', 'cavern'])[Math.floor(rnd() * (L * Wd >= 384 * 384 ? 4 : 3))];
+}
+// frame along the longest wall: u along it, v across
+function localFrame(P) {
+  let la = 0, li = 0; P.forEach((a, i) => { const l = len2(sub2(P[(i + 1) % P.length], a)); if (l > la) { la = l; li = i; } });
+  const a = P[li], b = P[(li + 1) % P.length], u = [(b[0] - a[0]) / la, (b[1] - a[1]) / la], v = [-u[1], u[0]];
+  const us = P.map(p => dot2(p, u)), vs = P.map(p => dot2(p, v));
+  return {u, v, u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs), at: (s, t) => [u[0] * s + v[0] * t, u[1] * s + v[1] * t]};
+}
+const rnd8 = p => [Math.round(p[0] / 4) * 4, Math.round(p[1] / 4) * 4];
+function boxUV(F, s0, s1, t0, t1) { return [F.at(s0, t0), F.at(s1, t0), F.at(s1, t1), F.at(s0, t1)].map(rnd8); }
+function blob(c, r, n, rnd) { const o = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rnd() * .5, rr = r * (.65 + rnd() * .45); o.push(rnd8([c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr])); } return o; }
+// a candidate shape is kept only if it sits wholly on its parent and on nothing generated so far
+function fitsIn(Q, pi) {
+  const P = L.sectors[pi].pts;
+  if (!validPoly(Q)) return false;
+  for (let i = 0; i < Q.length; i++) for (let j = 0; j < P.length; j++) if (properCross(Q[i], Q[(i + 1) % Q.length], P[j], P[(j + 1) % P.length])) return false;
+  if (L.things.some(t => !t.gen && pip(t.p, Q))) return false; // keep the user's things standing where they were
+  const c = centroid(Q), samples = [c, ...Q.map(p => [p[0] + (c[0] - p[0]) * .04, p[1] + (c[1] - p[1]) * .04])];
+  return samples.every(p => ownerAt(p) === pi);
+}
+function genAdd(parent, Q, props, list, host) {
+  const pi = L.sectors.indexOf(parent); Q = cleanPoly(Q);
+  if (Q.length < 3 || !fitsIn(Q, L.sectors.indexOf(host || parent))) return null;
+  const s = mkSector(Q, {...parent, id: undefined, pts: undefined, gen: parent.id, autolight: false, ...props});
+  L.sectors.splice(pi + 1 + list.length, 0, s); list.push(s); return s;
+}
+const solid = (s, extra) => ({floor: s.ceil, ceil: s.ceil, ...extra});
+function decorate(s, style, rnd) {
+  const F = localFrame(s.pts), L0 = F.u1 - F.u0, W0 = F.v1 - F.v0, kids = [], um = (F.u0 + F.u1) / 2, vm = (F.v0 + F.v1) / 2;
+  const add = (Q, props, host) => genAdd(s, Q, props, kids, host);
+  const big = L0 >= 320 && W0 >= 256;
+  if (style === 'hall') {
+    Object.assign(s, {ftex: 'fp_floor', wtex: 'fp_wall', ctex: 'fp_ceil', light: 165, sky: false, liquid: ''});
+    s.ceil = Math.max(s.ceil, s.floor + (big ? 192 : 128));
+    if (big) add(boxUV(F, F.u0 + L0 * .22, F.u1 - L0 * .22, F.v0 + W0 * .25, F.v1 - W0 * .25), {ceil: s.ceil + 48, light: 200, ctex: 'fp_tech', ftex: 'fp_wood'});
+    else add(boxUV(F, F.u0 + 48, F.u1 - 48, vm - 32, vm + 32), {ftex: 'fp_wood'});
+    if (W0 >= 288) { const n = Math.max(2, Math.floor((L0 - 96) / 160)); for (let k = 0; k < n; k++) { const uc = F.u0 + 48 + (L0 - 96) * (k + .5) / n; for (const vc of [F.v0 + 72, F.v1 - 72]) add(boxUV(F, uc - 16, uc + 16, vc - 16, vc + 16), solid(s, {wtex: 'fp_metal'})); } }
+    if (big) for (const [a, b] of [[F.v0, F.v0 + 40], [F.v1 - 40, F.v1]]) add(boxUV(F, F.u0 + 8, F.u1 - 8, a + 4, b - 4).map(rnd8), {floor: s.floor + 16, ftex: 'fp_metal'});
+  }
+  if (style === 'temple') {
+    Object.assign(s, {ftex: 'fp_stone', wtex: 'fp_brick', ctex: 'fp_stone', light: 150, sky: false, liquid: ''});
+    s.ceil = Math.max(s.ceil, s.floor + 256);
+    const end = rnd() < .5; const d0 = end ? F.u1 - 128 : F.u0 + 32, d1 = end ? F.u1 - 32 : F.u0 + 128, st0 = end ? d0 - 32 : d1, st1 = end ? d0 : d1 + 32;
+    add(boxUV(F, st0, st1, F.v0 + W0 * .18, F.v1 - W0 * .18), {floor: s.floor + 16, ftex: 'fp_metal'});
+    add(boxUV(F, d0, d1, F.v0 + W0 * .22, F.v1 - W0 * .22), {floor: s.floor + 32, ftex: 'fp_metal', light: 210});
+    const n = Math.max(2, Math.floor((L0 - 200) / 128));
+    for (let k = 0; k < n; k++) { const uc = (end ? F.u0 + 64 : F.u0 + 192) + (L0 - 256) * (k + .5) / n; for (const vc of [F.v0 + W0 * .2, F.v1 - W0 * .2]) add(boxUV(F, uc - 20, uc + 20, vc - 20, vc + 20), solid(s, {wtex: 'fp_stone'})); }
+    add(boxUV(F, end ? F.u0 + 32 : st1 + 16, end ? st0 - 16 : F.u1 - 32, vm - 40, vm + 40), {ftex: 'fp_floor', ceil: s.ceil + 64});
+  }
+  if (style === 'industrial') {
+    Object.assign(s, {ftex: 'fp_metal', wtex: 'fp_tech', ctex: 'fp_ceil', light: 140, sky: false, liquid: ''});
+    s.ceil = Math.max(s.ceil, s.floor + 160);
+    if (W0 >= 224) trench: for (const cut of [0, .15, .3]) for (const vt of [vm, vm - W0 * .28, vm + W0 * .28]) { // down the middle, or beside whatever is there, shortened to fit
+      const a0 = F.u0 + 24 + L0 * cut, a1 = F.u1 - 24 - L0 * cut;
+      const tr = add(boxUV(F, a0, a1, vt - 32, vt + 32), {floor: s.floor - 48, liquid: 'slime', depth: 24, ftex: 'fp_stone', wtex: 'fp_metal'});
+      if (!tr) continue;
+      const n = Math.max(1, Math.floor((a1 - a0) / 256)); for (let k = 0; k < n; k++) { const uc = a0 + (a1 - a0) * (k + .5) / n; add(boxUV(F, uc - 32, uc + 32, vt - 32, vt + 32), {floor: s.floor, ftex: 'fp_metal', liquid: ''}, tr); }
+      break trench;
+    }
+    for (const [vc, side] of [[F.v0, 1], [F.v1, -1]]) { const n = Math.floor(L0 / 192); for (let k = 0; k < n; k++) if (rnd() < .7) { const uc = F.u0 + L0 * (k + .5) / n, w = 24 + Math.floor(rnd() * 3) * 8, t0 = vc + side * 8, t1 = vc + side * (8 + w);
+      add(boxUV(F, uc - w, uc + w, Math.min(t0, t1), Math.max(t0, t1)), rnd() < .5 ? solid(s, {wtex: 'fp_metal'}) : {floor: s.floor + 40, ftex: 'fp_tech', wtex: 'fp_metal', nostairs: rnd() < .5}); } }
+    add(boxUV(F, F.u0 + 16, F.u0 + 16 + Math.min(96, L0 * .25), F.v0 + 16, F.v0 + 16 + Math.min(96, W0 * .3)), {ceil: s.ceil - 32, light: 220, ctex: 'fp_tech'});
+  }
+  if (style === 'cavern') {
+    Object.assign(s, {ftex: 'fp_stone', wtex: 'fp_stone', ctex: 'fp_stone', light: 115, sky: false, liquid: ''});
+    s.ceil = Math.max(s.ceil, s.floor + 160);
+    if (big) add(blob(F.at(um + (rnd() - .5) * L0 * .2, vm + (rnd() - .5) * W0 * .2), Math.min(L0, W0) * .2, 7, rnd), {floor: s.floor - 64, liquid: 'lava', depth: 40, light: 200, wtex: 'fp_brick'});
+    const per = 2 * (L0 + W0), nr = Math.round(per / 110);
+    for (let k = 0; k < nr; k++) { // rocks hugging the walls
+      const i = Math.floor(rnd() * s.pts.length), a = s.pts[i], b = s.pts[(i + 1) % s.pts.length], t = .15 + rnd() * .7, n = perpIn(a, b, 28 + rnd() * 20);
+      add(blob(add2([lerp(a[0], b[0], t), lerp(a[1], b[1], t)], n), 18 + rnd() * 26, 6, rnd), rnd() < .6 ? solid(s) : {floor: s.floor + 16 + Math.floor(rnd() * 3) * 16, nostairs: true});
+    }
+    for (let k = 0; k < Math.round(L0 * W0 / 60000); k++) add(blob(F.at(F.u0 + 64 + rnd() * (L0 - 128), F.v0 + 64 + rnd() * (W0 - 128)), 28 + rnd() * 36, 6, rnd), rnd() < .5 ? {floor: s.floor + 16} : {ceil: s.ceil - 48 - Math.floor(rnd() * 3) * 16});
+  }
+  if (style === 'courtyard') {
+    Object.assign(s, {ftex: 'fp_stone', wtex: 'fp_brick', ctex: 'fp_ceil', light: 200, sky: true, liquid: ''});
+    s.ceil = Math.max(s.ceil, s.floor + 384);
+    const r = Math.min(L0, W0) * .22, n = 8;
+    for (const [du, dv] of [[0, 0], [-.25, 0], [.25, 0], [0, -.25], [0, .25]]) {
+    const c = F.at(um + du * L0, vm + dv * W0), ring = r2 => Array.from({length: n}, (_, i) => rnd8([c[0] + Math.cos(i / n * Math.PI * 2 + .39) * r2, c[1] + Math.sin(i / n * Math.PI * 2 + .39) * r2]));
+    if (r >= 64) { const rim = add(ring(r), {floor: s.floor + 16, ftex: 'fp_floor', wtex: 'fp_stone'}); const pool = rim && add(ring(r - 24), {floor: s.floor - 32, liquid: 'water', depth: 40, ftex: 'fp_stone'}, rim); if (pool) add(ring(16), solid(s, {floor: s.floor + 64, ceil: s.floor + 64, ftex: 'fp_metal', wtex: 'fp_metal', liquid: ''}), pool); if (rim) break; } }
+    for (const [vc, side] of [[F.v0, 1], [F.v1, -1]]) { const k = Math.floor(L0 / 224); for (let j = 0; j < k; j++) { const uc = F.u0 + L0 * (j + .5) / k, t0 = vc + side * 16, t1 = vc + side * 64;
+      const pl = add(boxUV(F, uc - 40, uc + 40, Math.min(t0, t1), Math.max(t0, t1)), {floor: s.floor + 32, ftex: 'fp_wood', wtex: 'fp_brick', nostairs: true}); if (pl) add(boxUV(F, uc - 10, uc + 10, (t0 + t1) / 2 - 10, (t0 + t1) / 2 + 10), solid(s, {floor: s.floor + 128, ceil: s.floor + 128, wtex: 'fp_wood', ftex: 'fp_wood'}), pl); } }
+  }
+  s.autolight = true;
+  return kids;
+}
+// stairs wherever two connected rooms differ by more than a step, built into the lower room
+function fixFlow(affected) {
+  build();
+  const {H, V} = W.A, best = new Map();
+  for (const h of H) {
+    if (h.face === undefined || H[h.twin].face === undefined) continue;
+    const li = W.faces[h.face].owner, hi = W.faces[H[h.twin].face].owner, lo = openSec(li), up = openSec(hi);
+    if (!lo || !up || li === hi) continue;
+    if (!affected.has(lo.id) && !affected.has(up.id) && !affected.has(lo.gen) && !affected.has(up.gen)) continue;
+    const diff = up.floor - lo.floor; if (diff <= 18 || diff > 320 || lo.liquid === 'lava' || lo.liquid === 'slime') continue;
+    if (up.ceil - up.floor < 56 || up.nostairs) continue;
+    const a = V[h.from], b = V[h.to], l = len2(sub2(b, a)); if (l < 48) continue;
+    const key = lo.id + ':' + up.id, cur = best.get(key);
+    if (!cur || l > cur.l) best.set(key, {lo, up, a, b, l});
+  }
+  let made = 0;
+  const pairs = [...best.values()].sort((x, y) => y.l - x.l), seen = new Set();
+  for (const {lo, up, a, b, l} of pairs) {
+    const pk = [lo.id, up.id].sort().join(':'); if (seen.has(pk)) continue;
+    const n = Math.ceil((up.floor - lo.floor) / 16) - 1, w = Math.min(l - 8, 96), d = sub2(b, a), dn = [d[0] / l, d[1] / l], m = mul2mid(a, b), inn = perpIn(a, b, 1);
+    const quad = k => { const o0 = k * 24, o1 = (k + 1) * 24; return [[-w / 2, o0], [w / 2, o0], [w / 2, o1], [-w / 2, o1]].map(([s, t]) => [m[0] + dn[0] * s + inn[0] * t, m[1] + dn[1] * s + inn[1] * t]); };
+    const li = L.sectors.indexOf(lo);
+    const Qs = Array.from({length: n}, (_, k) => cleanPoly(quad(k)));
+    if (!Qs.every(Q => Q.length >= 3 && fitsIn(Q, li))) continue;
+    const list = [];
+    Qs.forEach((Q, k) => { const f = up.floor - 16 * (k + 1); const s = mkSector(Q, {...lo, id: undefined, pts: undefined, gen: lo.gen || lo.id, autolight: false, liquid: '', floor: f, ceil: Math.max(lo.ceil, f + 72), ftex: up.ftex, nostairs: false}); L.sectors.splice(li + 1 + list.length, 0, s); list.push(s); });
+    seen.add(pk); made++;
+  }
+  return made;
+}
+function makeItGood() {
+  const ids = [...autoSel].filter(id => findSector(id));
+  if (!ids.length) return toast('Click rooms to pick them first (or press Ctrl+A)');
+  pushUndo();
+  const affected = new Set(), out = {rooms: 0, parts: 0};
+  for (const id of ids) {
+    const s = findSector(id); if (!s || isClosed(s)) continue;
+    L.sectors = L.sectors.filter(x => x.gen !== id); L.things = L.things.filter(t => t.gen !== id);
+    affected.add(id);
+    const fr0 = localFrame(s.pts); if (fr0.u1 - fr0.u0 < 128 || fr0.v1 - fr0.v0 < 128) continue; // too small to dress: only the flow fixes apply
+    s.genSeed = (s.genSeed || 0) + 1;
+    const rnd = mulberry(s.id * 7919 + s.genSeed * 104729);
+    const style = autoStyle === 'match' ? pickStyle(s, rnd) : autoStyle;
+    s.genStyle = style;
+    const kids = decorate(s, style, rnd);
+    out.rooms++; out.parts += kids.length;
+    // a pickup or two in rooms big enough to deserve them
+    if (Math.abs(polyArea(s.pts)) > 300 * 300) {
+      const F = localFrame(s.pts);
+      for (const c of rnd() < .5 ? ['item_health', 'item_shells'] : ['item_shells', 'monster_army']) {
+        for (let tries = 0; tries < 12; tries++) { const p = rnd8(F.at(F.u0 + 48 + rnd() * (F.u1 - F.u0 - 96), F.v0 + 48 + rnd() * (F.v1 - F.v0 - 96))); const o = openSec(ownerAt(p)); if (o && (o === s || o.gen === id) && !o.liquid) { L.things.push({id: nextId++, c, p, gen: id, ...(TDEF[c].angle ? {angle: Math.floor(rnd() * 8) * 45} : {})}); break; } }
+      }
+    }
+  }
+  // headroom and a player start
+  for (const s of L.sectors) if ((affected.has(s.id) || affected.has(s.gen)) && !isClosed(s) && s.ceil - s.floor < 72) s.ceil = s.floor + 72;
+  const stairs = fixFlow(affected);
+  if (!L.things.some(t => t.c === 'info_player_start')) { const s = findSector(ids[0]); const F = localFrame(s.pts); L.things.push({id: nextId++, c: 'info_player_start', p: rnd8(F.at(F.u0 + 64, (F.v0 + F.v1) / 2)), angle: 0}); }
+  changed();
+  toast(`${out.rooms} room${out.rooms === 1 ? '' : 's'} rebuilt · ${out.parts} parts` + (stairs ? ` · ${stairs} stairway${stairs === 1 ? '' : 's'} added` : '') + ' · G again for a different take');
+}
+function clearAuto() {
+  const ids = [...autoSel]; if (!ids.length) return;
+  pushUndo(); L.sectors = L.sectors.filter(x => !autoSel.has(x.gen)); L.things = L.things.filter(t => !autoSel.has(t.gen)); changed(); toast('Generated detail removed');
+}
+function autoPanel() {
+  const el = $('#autop'); el.classList.toggle('show', tool === 'auto' && !P);
+  if (tool !== 'auto') return;
+  const n = [...autoSel].filter(id => findSector(id)).length;
+  const key = autoStyle + ':' + n; if (el.dataset.k === key) return; el.dataset.k = key;
+  el.innerHTML = `<div class="st">${Object.entries(STYLES).map(([k, v]) => `<button class="sty ${k === autoStyle ? 'on' : ''}" data-s="${k}" title="${v.d}"><b>${v.n}</b><i>${v.d}</i></button>`).join('')}</div>
+    <div class="go2"><span>${n ? `<b>${n}</b> room${n === 1 ? '' : 's'} picked` : 'Click rooms to pick them · drag to pick several'}</span>
+    <button class="chip" id="autoClear" ${n ? '' : 'disabled'}>Clear detail</button><button class="chip play" id="autoGo" ${n ? '' : 'disabled'}>✨ MAKE IT GOOD <kbd>G</kbd></button></div>`;
+  el.querySelectorAll('.sty').forEach(b => b.onclick = () => { autoStyle = b.dataset.s; autoPanel(); });
+  $('#autoGo').onclick = makeItGood; $('#autoClear').onclick = clearAuto;
+}
+// in the auto tool, clicks pick whole rooms: a generated part picks the room it belongs to
+function autoPickAt(w) { const i = ownerAt(w); if (i < 0) return null; const s = L.sectors[i]; return s.gen && findSector(s.gen) ? findSector(s.gen) : s; }
 function onKey(e) {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { if (e.key === 'Escape' || e.key === 'Enter') e.target.blur(); return; }
   keys[e.code] = true;
@@ -1191,6 +1400,7 @@ function onKey(e) {
   if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (ctrl && k === 'y') { e.preventDefault(); redo(); return; }
   if (ctrl && k === 'd') { e.preventDefault(); duplicate(); return; }
+  if (ctrl && k === 'a' && tool === 'auto') { e.preventDefault(); autoSel = new Set(L.sectors.filter((s, i) => { if (s.gen || isClosed(s) || Math.abs(polyArea(s.pts)) < 160 * 160) return false; const c = centroid(s.pts); return !L.sectors.slice(0, i).some(o => !o.gen && pip(c, o.pts)); }).map(s => s.id)); ui(); return; }
   if (ctrl && e.key === 'ArrowUp') { e.preventDefault(); reorder(1); return; }
   if (ctrl && e.key === 'ArrowDown') { e.preventDefault(); reorder(-1); return; }
   if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
@@ -1202,10 +1412,12 @@ function onKey(e) {
   if (k === 'd') setTool('draw');
   else if (k === 'v' || k === 'q') setTool('select');
   else if (k === 't') setTool('thing');
+  else if (k === 'a' && !ctrl) setTool('auto');
+  else if (k === 'g' && tool === 'auto') makeItGood();
   else if (e.key === 'PageUp' || k === '.') { e.preventDefault(); nudgeHeight(e.shiftKey ? 'ceil' : 'floor', 8); }
   else if (e.key === 'PageDown' || k === ',') { e.preventDefault(); nudgeHeight(e.shiftKey ? 'ceil' : 'floor', -8); }
   else if (e.key === 'Delete' || e.key === 'Backspace') delSel();
-  else if (e.key === 'Escape') { sel = null; ui(); }
+  else if (e.key === 'Escape') { sel = null; autoSel.clear(); ui(); }
   else if (k === '[') setGrid(grid / 2);
   else if (k === ']') setGrid(grid * 2);
   else if (k === 'f') { sel ? frameSel() : frameAll(); }
@@ -1315,6 +1527,13 @@ function drawPlan(time) {
   strokeSegs(flatW, 'rgba(160,180,220,.22)', 1, [3, 4]);
   strokeSegs(stepW, 'rgba(255,200,110,.85)', 1.5);
   px.shadowColor = 'rgba(180,220,255,.5)'; px.shadowBlur = 6; strokeSegs(solidW, '#e9f1ff', 2.2); px.shadowBlur = 0;
+  if (tool === 'auto') {
+    const pulse = .55 + .25 * Math.sin(time / 260);
+    for (const id of autoSel) { const s = findSector(id); if (!s) continue; px.beginPath(); pathPoly(s.pts); px.fillStyle = `rgba(255,122,217,${.10 * pulse})`; px.fill(); px.shadowColor = '#ff7ad9'; px.shadowBlur = 12; px.strokeStyle = `rgba(255,122,217,${pulse + .2})`; px.lineWidth = 2.5; px.stroke(); px.shadowBlur = 0; }
+    const hs2 = st.mode === 'idle' ? autoPickAt(mouseW) : null;
+    if (hs2 && !autoSel.has(hs2.id)) { px.beginPath(); pathPoly(hs2.pts); px.setLineDash([6, 4]); px.strokeStyle = 'rgba(255,122,217,.7)'; px.lineWidth = 2; px.stroke(); px.setLineDash([]); }
+    if (st.mode === 'automarq') { const a = w2s(st.start), b = mouse; px.setLineDash([5, 4]); px.strokeStyle = '#ff7ad9'; px.lineWidth = 1.5; px.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); px.setLineDash([]); }
+  }
   // hover and selection outlines
   const hs = tool === 'select' && hov && hov.kind === 'sector' && st.mode === 'idle' ? L.sectors[hov.si] : null;
   if (hs) { px.beginPath(); pathPoly(hs.pts); px.strokeStyle = 'rgba(201,184,255,.55)'; px.lineWidth = 2; px.stroke(); }
@@ -1397,8 +1616,10 @@ function ui() {
   if (tool === 'draw') hint.innerHTML = draw ? `Click to add corners · click the <b>first corner</b> or <kbd>Enter</kbd> to close · <kbd>Backspace</kbd> undo corner · <kbd>Esc</kbd> cancel`
     : `<b>Drag</b> a rectangle, or <b>click</b> corner by corner · draw inside a room for a platform or pit`;
   else if (tool === 'select') hint.innerHTML = `<b>Click</b> a sector · <kbd>PgUp</kbd><kbd>PgDn</kbd> floor, +<kbd>Shift</kbd> ceiling · drag corners/walls · <b>double-click</b> a wall to split · <kbd>S</kbd> stairs`;
+  else if (tool === 'auto') hint.innerHTML = `<b>Click</b> rooms to pick them (<kbd>Shift</kbd> adds, drag picks several, <kbd>Ctrl</kbd>+<kbd>A</kbd> all) · pick a style · <kbd>G</kbd> make it good`;
   else hint.innerHTML = `<b>Click</b> to drop a <b>${TDEF[thingType].n}</b> · it lands on the floor · <kbd>R</kbd> turns it`;
   $('#things').classList.toggle('show', tool === 'thing' && !P);
+  autoPanel();
   if (!$('#things').children.length) {
     $('#things').innerHTML = THINGS.map(t => `<button class="th" data-c="${t.c}" style="--c:${t.col}"><i></i>${t.n}</button>`).join('');
     document.querySelectorAll('.th').forEach(b => b.onclick = () => { thingType = b.dataset.c; ui(); });
@@ -1541,7 +1762,7 @@ function resize() {
   document.documentElement.style.setProperty('--split', (split * 100) + '%');
   PW = Math.round(innerWidth * split); PH = innerHeight; VW = innerWidth - PW; VH = innerHeight;
   pc.width = PW * dpr; pc.height = PH * dpr; vc.width = Math.max(1, VW * dpr); vc.height = VH * dpr;
-  $('#tools').style.left = (PW / 2) + 'px'; $('#hint').style.left = (PW / 2) + 'px'; $('#things').style.left = (PW / 2) + 'px';
+  $('#tools').style.left = (PW / 2) + 'px'; $('#hint').style.left = (PW / 2) + 'px'; $('#things').style.left = (PW / 2) + 'px'; $('#autop').style.left = (PW / 2) + 'px';
 }
 let lastT = performance.now();
 function frameLoop(now) {
@@ -1604,7 +1825,7 @@ $('#div').addEventListener('mousedown', e => {
 });
 // test hooks (used by the headless checks)
 window.floorplan = {get level() { return L; }, set level(v) { L = v; afterLoad(); build(); }, build, exportMap, buildWad, autoLights, arrange, triangulate, convexPieces, makeZip, cam, view, setTool, enterPlay, exitPlay, get player() { return P; },
-  select: s => { sel = s; ui(); }, makeStairs, addSector, frameAll, get W() { return W; }, warnings: exportWarnings};
+  select: s => { sel = s; ui(); }, makeStairs, addSector, frameAll, get W() { return W; }, warnings: exportWarnings, makeItGood, get autoSel() { return autoSel; }, set autoStyle(v) { autoStyle = v; }};
 boot();
 </script>
 </body>
