@@ -62,11 +62,12 @@ void() SetChangeParms =
 	parm1 = self.items;
 	parm2 = self.health;
 	parm3 = self.armorvalue;
-	if (self.ammo_shells < 25)
-		parm4 = 25;
+	// AR-15: start each level with at least 25 nails instead of 25 shells
+	parm4 = 0;
+	if (self.ammo_nails < 25)
+		parm5 = 25;
 	else
-		parm4 = self.ammo_shells;
-	parm5 = self.ammo_nails;
+		parm5 = self.ammo_nails;
 	parm6 = self.ammo_rockets;
 	parm7 = self.ammo_cells;
 	parm8 = self.weapon;
@@ -78,11 +79,11 @@ void() SetNewParms =
 	parm1 = IT_SHOTGUN | IT_AXE;
 	parm2 = 100;
 	parm3 = 0;
-	parm4 = 25;
-	parm5 = 0;
+	parm4 = 0;	// AR-15: no shells,
+	parm5 = 50;	// a carbine's worth of nails
 	parm6 = 0;
-	parm6 = 0;
-	parm8 = 1;
+	parm7 = 0;
+	parm8 = IT_SHOTGUN;	// start holding the AR-15 Carbine
 	parm9 = 0;
 };
 
@@ -1287,18 +1288,18 @@ void(entity targ, entity attacker) ClientObituary =
 				rnum = attacker.weapon;
 				if (rnum == IT_AXE)
 				{
-					deathstring = " was ax-murdered by ";
-					deathstring2 = "\n";
+					deathstring = " was plinked by ";
+					deathstring2 = "'s AR pistol\n";
 				}
 				if (rnum == IT_SHOTGUN)
 				{
-					deathstring = " chewed on ";
-					deathstring2 = "'s boomstick\n";
+					deathstring = " was tagged by ";
+					deathstring2 = "'s carbine\n";
 				}
 				if (rnum == IT_SUPER_SHOTGUN)
 				{
-					deathstring = " ate 2 loads of ";
-					deathstring2 = "'s buckshot\n";
+					deathstring = " caught a three-round burst from ";
+					deathstring2 = "\n";
 				}
 				if (rnum == IT_NAILGUN)
 				{
@@ -1307,18 +1308,13 @@ void(entity targ, entity attacker) ClientObituary =
 				}
 				if (rnum == IT_SUPER_NAILGUN)
 				{
-					deathstring = " was punctured by ";
+					deathstring = " was shredded by ";
 					deathstring2 = "\n";
 				}
 				if (rnum == IT_GRENADE_LAUNCHER)
 				{
-					deathstring = " eats ";
-					deathstring2 = "'s pineapple\n";
-					if (targ.health < -40)
-					{
-						deathstring = " was gibbed by ";
-						deathstring2 = "'s grenade\n";
-					}
+					deathstring = " was picked off by ";
+					deathstring2 = "'s DMR\n";
 				}
 				if (rnum == IT_ROCKET_LAUNCHER)
 				{
@@ -1332,11 +1328,8 @@ void(entity targ, entity attacker) ClientObituary =
 				}
 				if (rnum == IT_LIGHTNING)
 				{
-					deathstring = " accepts ";
-					if (attacker.waterlevel > 1)
-						deathstring2 = "'s discharge\n";
-					else
-						deathstring2 = "'s shaft\n";
+					deathstring = " ate a face full of ";
+					deathstring2 = "'s flechettes\n";
 				}
 				bprint (targ.netname);
 				bprint (deathstring);

@@ -686,9 +686,11 @@ void(float ox) W_FireSpikes =
 
 
 .float hit_z;
+.float nail_damage;	// AR-15: damage carried by a rifle nail (0 = stock 9 / 18)
 void() spike_touch =
 {
 local float rand;
+local float dmg;
 	if (other == self.owner)
 		return;
 
@@ -704,8 +706,11 @@ local float rand;
 // hit something that bleeds
 	if (other.takedamage)
 	{
-		spawn_touchblood (9);
-		T_Damage (other, self, self.owner, 9);
+		dmg = 9;
+		if (self.nail_damage)
+			dmg = self.nail_damage;
+		spawn_touchblood (dmg);
+		T_Damage (other, self, self.owner, dmg);
 	}
 	else
 	{
@@ -729,6 +734,7 @@ local float rand;
 void() superspike_touch =
 {
 local float rand;
+local float dmg;
 	if (other == self.owner)
 		return;
 
@@ -744,8 +750,11 @@ local float rand;
 // hit something that bleeds
 	if (other.takedamage)
 	{
-		spawn_touchblood (18);
-		T_Damage (other, self, self.owner, 18);
+		dmg = 18;
+		if (self.nail_damage)
+			dmg = self.nail_damage;
+		spawn_touchblood (dmg);
+		T_Damage (other, self, self.owner, dmg);
 	}
 	else
 	{
@@ -774,104 +783,69 @@ void() W_SetCurrentAmmo =
 	player_run ();		// get out of any weapon firing states
 
 	self.items = self.items - ( self.items & (IT_SHELLS | IT_NAILS | IT_ROCKETS | IT_CELLS) );
-	
-	if (self.weapon == IT_AXE)
-	{
-		self.currentammo = 0;
-		self.weaponmodel = "progs/v_axe.mdl";
-		self.weaponframe = 0;
-	}
-	else if (self.weapon == IT_SHOTGUN)
-	{
-		self.currentammo = self.ammo_shells;
-		self.weaponmodel = "progs/v_shot.mdl";
-		self.weaponframe = 0;
-		self.items = self.items | IT_SHELLS;
-	}
-	else if (self.weapon == IT_SUPER_SHOTGUN)
-	{
-		self.currentammo = self.ammo_shells;
-		self.weaponmodel = "progs/v_shot2.mdl";
-		self.weaponframe = 0;
-		self.items = self.items | IT_SHELLS;
-	}
-	else if (self.weapon == IT_NAILGUN)
-	{
-		self.currentammo = self.ammo_nails;
-		self.weaponmodel = "progs/v_nail.mdl";
-		self.weaponframe = 0;
-		self.items = self.items | IT_NAILS;
-	}
-	else if (self.weapon == IT_SUPER_NAILGUN)
-	{
-		self.currentammo = self.ammo_nails;
-		self.weaponmodel = "progs/v_nail2.mdl";
-		self.weaponframe = 0;
-		self.items = self.items | IT_NAILS;
-	}
-	else if (self.weapon == IT_GRENADE_LAUNCHER)
-	{
-		self.currentammo = self.ammo_rockets;
-		self.weaponmodel = "progs/v_rock.mdl";
-		self.weaponframe = 0;
-		self.items = self.items | IT_ROCKETS;
-	}
-	else if (self.weapon == IT_ROCKET_LAUNCHER)
+	self.weaponframe = 0;
+
+	// AR-15: every slot but the rocket launcher is a nail rifle.
+	// View models reuse the stock ones until rifle models exist.
+	if (self.weapon == IT_ROCKET_LAUNCHER)
 	{
 		self.currentammo = self.ammo_rockets;
 		self.weaponmodel = "progs/v_rock2.mdl";
-		self.weaponframe = 0;
 		self.items = self.items | IT_ROCKETS;
+		return;
 	}
+
+	self.currentammo = self.ammo_nails;
+	self.items = self.items | IT_NAILS;
+
+	if (self.weapon == IT_AXE)
+		self.weaponmodel = "progs/v_shot.mdl";
+	else if (self.weapon == IT_SHOTGUN)
+		self.weaponmodel = "progs/v_nail.mdl";
+	else if (self.weapon == IT_SUPER_SHOTGUN)
+		self.weaponmodel = "progs/v_nail.mdl";
+	else if (self.weapon == IT_NAILGUN)
+		self.weaponmodel = "progs/v_nail.mdl";
+	else if (self.weapon == IT_SUPER_NAILGUN)
+		self.weaponmodel = "progs/v_nail2.mdl";
+	else if (self.weapon == IT_GRENADE_LAUNCHER)
+		self.weaponmodel = "progs/v_nail2.mdl";
 	else if (self.weapon == IT_LIGHTNING)
-	{
-		self.currentammo = self.ammo_cells;
-		self.weaponmodel = "progs/v_light.mdl";
-		self.weaponframe = 0;
-		self.items = self.items | IT_CELLS;
-	}
+		self.weaponmodel = "progs/v_shot2.mdl";
 	else
 	{
 		self.currentammo = 0;
 		self.weaponmodel = "";
-		self.weaponframe = 0;
+		self.items = self.items - (self.items & IT_NAILS);
 	}
 };
 
 float() W_BestWeapon =
 {
-	local	float	it;
-	
+	local	float	it, n;
+
 	it = self.items;
+	n = self.ammo_nails;
 
-	if(self.ammo_cells >= 1 && (it & IT_LIGHTNING) )
-		return IT_LIGHTNING;
-	else if(self.ammo_nails >= 2 && (it & IT_SUPER_NAILGUN) )
+	// AR-15: best nail rifle first; the rocket launcher is never auto-picked
+	if (n >= 2 && (it & IT_SUPER_NAILGUN) )
 		return IT_SUPER_NAILGUN;
-	else if(self.ammo_shells >= 2 && (it & IT_SUPER_SHOTGUN) )
-		return IT_SUPER_SHOTGUN;
-	else if(self.ammo_nails >= 1 && (it & IT_NAILGUN) )
+	else if (n >= 1 && (it & IT_NAILGUN) )
 		return IT_NAILGUN;
-	else if(self.ammo_shells >= 1 && (it & IT_SHOTGUN) )
+	else if (n >= 1 && (it & IT_SUPER_SHOTGUN) )
+		return IT_SUPER_SHOTGUN;
+	else if (n >= 1 && (it & IT_SHOTGUN) )
 		return IT_SHOTGUN;
-		
-/*
-	if(self.ammo_rockets >= 1 && (it & IT_ROCKET_LAUNCHER) )
-		return IT_ROCKET_LAUNCHER;
-	else if(self.ammo_rockets >= 1 && (it & IT_GRENADE_LAUNCHER) )
-		return IT_GRENADE_LAUNCHER;
 
-*/
-
-	return IT_AXE;
+	return IT_AXE;		// AR Pistol, needs no ammo
 };
 
 float() W_CheckNoAmmo =
 {
-	if (self.currentammo > 0)
+	if (self.weapon == IT_AXE)
 		return TRUE;
 
-	if (self.weapon == IT_AXE)
+	if (self.currentammo >= AR_AmmoNeeded (self.weapon))
 		return TRUE;
 	
 	self.weapon = W_BestWeapon ();
@@ -897,7 +871,6 @@ void()	player_shot1;
 void()	player_nail1;
 void()	player_light1;
 void()	player_rocket1;
-
 void() W_Attack =
 {
 	local	float	r;
@@ -908,58 +881,14 @@ void() W_Attack =
 	makevectors	(self.v_angle);			// calculate forward angle for velocity
 	self.show_hostile = time + 1;	// wake monsters up
 
-	if (self.weapon == IT_AXE)
-	{
-		sound (self, CHAN_WEAPON, "weapons/ax1.wav", 1, ATTN_NORM);
-		r = random();
-		if (r < 0.25)
-			player_axe1 ();
-		else if (r<0.5)
-			player_axeb1 ();
-		else if (r<0.75)
-			player_axec1 ();
-		else
-			player_axed1 ();
-		self.attack_finished = time + 0.5;
-	}
-	else if (self.weapon == IT_SHOTGUN)
-	{
-		player_shot1 ();
-		W_FireShotgun ();
-		self.attack_finished = time + 0.5;
-	}
-	else if (self.weapon == IT_SUPER_SHOTGUN)
-	{
-		player_shot1 ();
-		W_FireSuperShotgun ();
-		self.attack_finished = time + 0.7;
-	}
-	else if (self.weapon == IT_NAILGUN)
-	{
-		player_nail1 ();
-	}
-	else if (self.weapon == IT_SUPER_NAILGUN)
-	{
-		player_nail1 ();
-	}
-	else if (self.weapon == IT_GRENADE_LAUNCHER)
-	{
-		player_rocket1();
-		W_FireGrenade();
-		self.attack_finished = time + 0.6;
-	}
-	else if (self.weapon == IT_ROCKET_LAUNCHER)
+	if (self.weapon == IT_ROCKET_LAUNCHER)
 	{
 		player_rocket1();
 		W_FireRocket();
 		self.attack_finished = time + 0.8;
 	}
-	else if (self.weapon == IT_LIGHTNING)
-	{
-		player_light1();
-		self.attack_finished = time + 0.1;
-		sound (self, CHAN_AUTO, "weapons/lstart.wav", 1, ATTN_NORM);
-	}
+	else
+		AR_Attack ();	// AR-15 rifles, see ar15.qc
 };
 
 /*
@@ -982,31 +911,31 @@ void() W_ChangeWeapon =
 	else if (self.impulse == 2)
 	{
 		fl = IT_SHOTGUN;
-		if (self.ammo_shells < 1)
+		if (self.ammo_nails < AR_AmmoNeeded (fl))
 			am = 1;
 	}
 	else if (self.impulse == 3)
 	{
 		fl = IT_SUPER_SHOTGUN;
-		if (self.ammo_shells < 2)
+		if (self.ammo_nails < AR_AmmoNeeded (fl))
 			am = 1;
 	}		
 	else if (self.impulse == 4)
 	{
 		fl = IT_NAILGUN;
-		if (self.ammo_nails < 1)
+		if (self.ammo_nails < AR_AmmoNeeded (fl))
 			am = 1;
 	}
 	else if (self.impulse == 5)
 	{
 		fl = IT_SUPER_NAILGUN;
-		if (self.ammo_nails < 2)
+		if (self.ammo_nails < AR_AmmoNeeded (fl))
 			am = 1;
 	}
 	else if (self.impulse == 6)
 	{
 		fl = IT_GRENADE_LAUNCHER;
-		if (self.ammo_rockets < 1)
+		if (self.ammo_nails < AR_AmmoNeeded (fl))
 			am = 1;
 	}
 	else if (self.impulse == 7)
@@ -1018,7 +947,7 @@ void() W_ChangeWeapon =
 	else if (self.impulse == 8)
 	{
 		fl = IT_LIGHTNING;
-		if (self.ammo_cells < 1)
+		if (self.ammo_nails < AR_AmmoNeeded (fl))
 			am = 1;
 	}
 
@@ -1055,7 +984,7 @@ void() CheatCommand =
 
 	self.ammo_rockets = 100;
 	self.ammo_nails = 200;
-	self.ammo_shells = 100;
+	self.ammo_shells = 0;
 	self.items = self.items | 
 		IT_AXE |
 		IT_SHOTGUN |
@@ -1066,7 +995,6 @@ void() CheatCommand =
 		IT_ROCKET_LAUNCHER |
 		IT_KEY1 | IT_KEY2;
 
-	self.ammo_cells = 200;
 	self.items = self.items | IT_LIGHTNING;
 
 	self.weapon = IT_ROCKET_LAUNCHER;
@@ -1090,54 +1018,34 @@ void() CycleWeaponCommand =
 	
 	while (1)
 	{
-		am = 0;
-
 		if (self.weapon == IT_LIGHTNING)
-		{
 			self.weapon = IT_AXE;
-		}
 		else if (self.weapon == IT_AXE)
-		{
 			self.weapon = IT_SHOTGUN;
-			if (self.ammo_shells < 1)
-				am = 1;
-		}
 		else if (self.weapon == IT_SHOTGUN)
-		{
 			self.weapon = IT_SUPER_SHOTGUN;
-			if (self.ammo_shells < 2)
-				am = 1;
-		}		
 		else if (self.weapon == IT_SUPER_SHOTGUN)
-		{
 			self.weapon = IT_NAILGUN;
-			if (self.ammo_nails < 1)
-				am = 1;
-		}
 		else if (self.weapon == IT_NAILGUN)
-		{
 			self.weapon = IT_SUPER_NAILGUN;
-			if (self.ammo_nails < 2)
-				am = 1;
-		}
 		else if (self.weapon == IT_SUPER_NAILGUN)
-		{
 			self.weapon = IT_GRENADE_LAUNCHER;
-			if (self.ammo_rockets < 1)
-				am = 1;
-		}
 		else if (self.weapon == IT_GRENADE_LAUNCHER)
-		{
 			self.weapon = IT_ROCKET_LAUNCHER;
+		else if (self.weapon == IT_ROCKET_LAUNCHER)
+			self.weapon = IT_LIGHTNING;
+		else
+			self.weapon = IT_AXE;
+
+		// AR-15: rifles run on nails, the rocket launcher on rockets
+		am = 0;
+		if (self.weapon == IT_ROCKET_LAUNCHER)
+		{
 			if (self.ammo_rockets < 1)
 				am = 1;
 		}
-		else if (self.weapon == IT_ROCKET_LAUNCHER)
-		{
-			self.weapon = IT_LIGHTNING;
-			if (self.ammo_cells < 1)
-				am = 1;
-		}
+		else if (self.weapon != IT_AXE && self.ammo_nails < AR_AmmoNeeded (self.weapon))
+			am = 1;
 	
 		if ( (self.items & self.weapon) && am == 0)
 		{
@@ -1203,6 +1111,8 @@ Called every frame so impulse events can be handled as well as possible
 */
 void() W_WeaponFrame =
 {
+	AR_WeaponFrame ();
+
 	if (time < self.attack_finished)
 		return;
 

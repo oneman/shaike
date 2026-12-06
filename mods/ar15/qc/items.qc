@@ -449,7 +449,7 @@ void() weapon_touch =
 			return;
 		hadammo = other.ammo_rockets;			
 		new = IT_SUPER_SHOTGUN;
-		other.ammo_shells = other.ammo_shells + 5;
+		other.ammo_nails = other.ammo_nails + 30;	// AR-15: was 5 shells
 	}
 	else if (self.classname == "weapon_rocketlauncher")
 	{
@@ -465,7 +465,7 @@ void() weapon_touch =
 			return;
 		hadammo = other.ammo_rockets;			
 		new = IT_GRENADE_LAUNCHER;
-		other.ammo_rockets = other.ammo_rockets + 5;
+		other.ammo_nails = other.ammo_nails + 30;	// AR-15: was 5 rockets
 	}
 	else if (self.classname == "weapon_lightning")
 	{
@@ -473,7 +473,7 @@ void() weapon_touch =
 			return;
 		hadammo = other.ammo_rockets;			
 		new = IT_LIGHTNING;
-		other.ammo_cells = other.ammo_cells + 15;
+		other.ammo_nails = other.ammo_nails + 40;	// AR-15: was 15 cells
 	}
 	else
 		objerror ("weapon_touch: unknown classname");
@@ -526,7 +526,7 @@ void() weapon_supershotgun =
 	precache_model ("progs/g_shot.mdl");
 	setmodel (self, "progs/g_shot.mdl");
 	self.weapon = IT_SUPER_SHOTGUN;
-	self.netname = "Double-barrelled Shotgun";
+	self.netname = "AR-15 Burst Rifle";
 	self.touch = weapon_touch;
 	setsize (self, '-16 -16 0', '16 16 56');
 	StartItem ();
@@ -540,7 +540,7 @@ void() weapon_nailgun =
 	precache_model ("progs/g_nail.mdl");
 	setmodel (self, "progs/g_nail.mdl");
 	self.weapon = IT_NAILGUN;
-	self.netname = "nailgun";
+	self.netname = "AR-15 Full-Auto SBR";
 	self.touch = weapon_touch;
 	setsize (self, '-16 -16 0', '16 16 56');
 	StartItem ();
@@ -554,7 +554,7 @@ void() weapon_supernailgun =
 	precache_model ("progs/g_nail2.mdl");
 	setmodel (self, "progs/g_nail2.mdl");
 	self.weapon = IT_SUPER_NAILGUN;
-	self.netname = "Super Nailgun";
+	self.netname = "AR-15 Heavy Barrel";
 	self.touch = weapon_touch;
 	setsize (self, '-16 -16 0', '16 16 56');
 	StartItem ();
@@ -568,7 +568,7 @@ void() weapon_grenadelauncher =
 	precache_model ("progs/g_rock.mdl");
 	setmodel (self, "progs/g_rock.mdl");
 	self.weapon = 3;
-	self.netname = "Grenade Launcher";
+	self.netname = "AR-15 DMR";
 	self.touch = weapon_touch;
 	setsize (self, '-16 -16 0', '16 16 56');
 	StartItem ();
@@ -597,7 +597,7 @@ void() weapon_lightning =
 	precache_model ("progs/g_light.mdl");
 	setmodel (self, "progs/g_light.mdl");
 	self.weapon = 3;
-	self.netname = "Thunderbolt";
+	self.netname = "AR-15 Flechette";
 	self.touch = weapon_touch;
 	setsize (self, '-16 -16 0', '16 16 56');
 	StartItem ();
@@ -703,30 +703,16 @@ local float		best;
 
 
 float WEAPON_BIG2 = 1;
+void() item_spikes;
 
 /*QUAKED item_shells (0 .5 .8) (0 0 0) (32 32 32) big
 */
 
 void() item_shells =
 {
-	self.touch = ammo_touch;
-
-	if (self.spawnflags & WEAPON_BIG2)
-	{
-		precache_model ("maps/b_shell1.bsp");
-		setmodel (self, "maps/b_shell1.bsp");
-		self.aflag = 40;
-	}
-	else
-	{
-		precache_model ("maps/b_shell0.bsp");
-		setmodel (self, "maps/b_shell0.bsp");
-		self.aflag = 20;
-	}
-	self.weapon = 1;
-	self.netname = "shells";
-	setsize (self, '0 0 0', '32 32 56');
-	StartItem ();
+	// AR-15: everything but the rocket launcher fires nails, so
+	// shell and cell boxes are nail boxes in this mod
+	item_spikes ();
 };
 
 /*QUAKED item_spikes (0 .5 .8) (0 0 0) (32 32 32) big
@@ -785,24 +771,9 @@ void() item_rockets =
 
 void() item_cells =
 {
-	self.touch = ammo_touch;
-
-	if (self.spawnflags & WEAPON_BIG2)
-	{
-		precache_model ("maps/b_batt1.bsp");
-		setmodel (self, "maps/b_batt1.bsp");
-		self.aflag = 12;
-	}
-	else
-	{
-		precache_model ("maps/b_batt0.bsp");
-		setmodel (self, "maps/b_batt0.bsp");
-		self.aflag = 6;
-	}
-	self.weapon = 4;
-	self.netname = "cells";
-	setsize (self, '0 0 0', '32 32 56');
-	StartItem ();
+	// AR-15: everything but the rocket launcher fires nails, so
+	// shell and cell boxes are nail boxes in this mod
+	item_spikes ();
 };
 
 
@@ -822,18 +793,18 @@ void() item_weapon =
 	{
 		if (self.spawnflags & WEAPON_BIG)
 		{
-			precache_model ("maps/b_shell1.bsp");
-			setmodel (self, "maps/b_shell1.bsp");
+			precache_model ("maps/b_nail1.bsp");
+			setmodel (self, "maps/b_nail1.bsp");
 			self.aflag = 40;
 		}
 		else
 		{
-			precache_model ("maps/b_shell0.bsp");
-			setmodel (self, "maps/b_shell0.bsp");
+			precache_model ("maps/b_nail0.bsp");
+			setmodel (self, "maps/b_nail0.bsp");
 			self.aflag = 20;
 		}
-		self.weapon = 1;
-		self.netname = "shells";
+		self.weapon = 2;	// AR-15: was shells
+		self.netname = "nails";
 	}
 
 	if (self.spawnflags & WEAPON_SPIKES)
@@ -1337,10 +1308,11 @@ void() DropBackpack =
 	
 	item.items = self.weapon;
 
-	item.ammo_shells = self.ammo_shells;
-	item.ammo_nails = self.ammo_nails;
+	// AR-15: shells and cells are dropped as nails
+	item.ammo_shells = 0;
+	item.ammo_nails = self.ammo_nails + self.ammo_shells + self.ammo_cells;
 	item.ammo_rockets = self.ammo_rockets;
-	item.ammo_cells = self.ammo_cells;
+	item.ammo_cells = 0;
 
 	item.velocity_z = 300;
 	item.velocity_x = -100 + (random() * 200);

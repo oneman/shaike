@@ -1,12 +1,14 @@
 ../progs.dat
 
 defs.qc
+ar15_defs.qc	// AR-15 mod
 subs.qc
 fight.qc
 ai.qc
 combat.qc
 items.qc
 weapons.qc
+ar15.qc		// AR-15 mod
 world.qc
 client.qc
 player.qc
